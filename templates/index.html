@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meal Prep Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f5f0; font-family: 'Inter', sans-serif; }
+        .card { border: none; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .btn-primary { background-color: #6b8f71; border-color: #6b8f71; }
+        .btn-primary:hover { background-color: #5a7a5f; }
+        .btn-outline-danger { border-color: #c44545; color: #c44545; }
+        .btn-outline-danger:hover { background-color: #c44545; color: white; }
+        .tag { background: #e9ecef; border-radius: 20px; padding: 2px 10px; font-size: 0.75rem; }
+        h1, h2, h3 { color: #3d405b; }
+        .table { background: white; border-radius: 12px; }
+        .price-badge { background: #d4e09b; border-radius: 12px; padding: 2px 8px; font-size: 0.7rem; }
+        .pantry-tag { background: #f2cc8f; border-radius: 12px; padding: 2px 10px; }
+    </style>
+</head>
+<body>
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="mb-0">🍽️ Meal Prep Planner</h1>
+        <span class="text-muted">Shared grocery sync &amp; price compare</span>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="row g-4">
+        <!-- Left column: Recipes + Pantry -->
+        <div class="col-lg-8">
+            <!-- Add Recipe Form -->
+            <div class="card p-3 mb-4">
+                <h5 class="card-title">➕ Add a Recipe</h5>
+                <form method="POST" action="/recipe/add">
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <input type="text" class="form-control" name="name" placeholder="Recipe name" required>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="text" class="form-control" name="ingredients" placeholder="Ingredients (comma separated)">
+                        </div>
+                        <div class="col-md-2">
+                            <input type="text" class="form-control" name="cook" placeholder="Cook">
+                        </div>
+                        <div class="col-md-2">
+                            <select class="form-select" name="day">
+                                <option value="">Day</option>
+                                <option value="Monday">Mon</option>
+                                <option value="Tuesday">Tue</option>
+                                <option value="Wednesday">Wed</option>
+                                <option value="Thursday">Thu</option>
+                                <option value="Friday">Fri</option>
+                                <option value="Saturday">Sat</option>
+                                <option value="Sunday">Sun</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12">
+                            <input type="text" class="form-control" name="dietary_tags" placeholder="Dietary tags (e.g. vegan, gluten-free)">
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">Add Recipe</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Recipe List -->
+            <div class="card p-3 mb-4">
+                <h5 class="card-title">📅 Weekly Meals</h5>
+                <table class="table table-hover">
+                    <thead>
+                        <tr><th>Day</th><th>Name</th><th>Cook</th><th>Ingredients</th><th>Tags</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {% for r in recipes %}
+                        <tr>
+                            <td>{{ r.day or '—' }}</td>
+                            <td><strong>{{ r.name }}</strong></td>
+                            <td>{{ r.cook or '—' }}</td>
+                            <td><small>{{ r.ingredients }}</small></td>
+                            <td>
+                                {% for tag in (r.dietary_tags or '').split(',') %}
+                                    {% if tag.strip() %}<span class="tag">{{ tag.strip() }}</span> {% endif %}
+                                {% endfor %}
+                            </td>
+                            <td>
+                                <form method="POST" action="/recipe/{{ r.id }}/delete" onsubmit="return confirm('Delete this recipe?')">
+                                    <button class="btn btn-sm btn-outline-danger">✕</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-muted">No recipes yet. Add one above!</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pantry Inventory -->
+            <div class="card p-3 mb-4">
+                <h5 class="card-title">🏪 Pantry Inventory</h5>
+                <form method="POST" action="/pantry/add" class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <input type="text" class="form-control" name="name" placeholder="Item name" required>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" class="form-control" name="quantity" placeholder="Quantity (optional)">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary">Add</button>
+                    </div>
+                </form>
+                <div>
+                    {% for p in pantry_items %}
+                        <span class="pantry-tag me-1 mb-1 d-inline-block">
+                            {{ p.name }}{% if p.quantity %} ({{ p.quantity }}){% endif %}
+                            <form method="POST" action="/pantry/{{ p.id }}/delete" class="d-inline">
+                                <button class="btn btn-sm btn-outline-danger py-0 px-1">✕</button>
+                            </form>
+                        </span>
+                    {% else %}
+                        <span class="text-muted">Pantry is empty. Add staples so we don't overbuy!</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Right column: Shopping List + Price Compare -->
+        <div class="col-lg-4">
+            <!-- Synced Grocery List -->
+            <div class="card p-3 mb-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">🛒 Grocery List</h5>
+                    <form method="POST" action="/sync">
+                        <button type="submit" class="btn btn-sm btn-primary">Sync from Recipes</button>
+                    </form>
+                </div>
+                <hr>
+                <form method="POST" action="/grocery/add" class="row g-2 mb-3">
+                    <div class="col-7"><input type="text" class="form-control form-control-sm" name="name" placeholder="Add item"></div>
+                    <div class="col-5">
+                        <select class="form-select form-select-sm" name="store">
+                            <option value="">Store</option>
+                            {% for s in stores %}
+                                <option value="{{ s }}">{{ s }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12"><button type="submit" class="btn btn-sm btn-outline-secondary w-100">Add</button></div>
+                </form>
+                <ul class="list-group list-group-flush">
+                    {% for g in grocery_items %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <form method="POST" action="/grocery/{{ g.id }}/toggle" class="d-inline">
+                                <input type="checkbox" onchange="this.form.submit()" {% if g.purchased %}checked{% endif %}>
+                            </form>
+                            <span class="{% if g.purchased %}text-decoration-line-through text-muted{% endif %}">
+                                {{ g.name }}
+                            </span>
+                            {% if g.store %}<small class="text-muted"> - {{ g.store }}</small>{% endif %}
+                        </div>
+                        <div>
+                            {% if g.price_estimate and g.price_estimate > 0 %}
+                                <span class="price-badge">${{ '%.2f'|format(g.price_estimate) }}</span>
+                            {% endif %}
+                            <form method="POST" action="/grocery/{{ g.id }}/delete" class="d-inline">
+                                <button class="btn btn-sm btn-outline-danger py-0 px-1">✕</button>
+                            </form>
+                        </div>
+                    </li>
+                    {% else %}
+                    <li class="list-group-item text-muted">No items. Click "Sync from Recipes" to auto-generate.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <!-- Price Comparison -->
+            <div class="card p-3 mb-4">
+                <h5 class="card-title">💰 Best Price Finder</h5>
+                <p class="small text-muted">Based on needed ingredients from your meals (after pantry deduction).</p>
+                <table class="table table-sm">
+                    <thead><tr><th>Ingredient</th><th>Best Store</th><th>Price</th></tr></thead>
+                    <tbody>
+                        {% for ing, count in needed_ingredients.items() %}
+                        <tr>
+                            <td>{{ ing }} (x{{ count }})</td>
+                            {% if price_data[ing]['store'] %}
+                                <td>{{ price_data[ing]['store'] }}</td>
+                                <td>${{ '%.2f'|format(price_data[ing]['price']) }}</td>
+                            {% else %}
+                                <td colspan="2" class="text-muted">Price not available</td>
+                            {% endif %}
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-muted">Add recipes and sync to see comparisons.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <small class="text-muted">Prices simulated for Walmart, Food Lion, and Aldi.</small>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+<!-- hmm -->
